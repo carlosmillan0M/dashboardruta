@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deztaca · Dashboard de Rutas</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+  :root{
+    --navy:#1c2363;
+    --navy-soft:#2c3480;
+    --verde:#008257;
+    --cyan:#00BEA0;
+    --bg:#f4f6f9;
+    --card:#ffffff;
+    --text:#2D2D2D;
+    --text-mute:#6b7280;
+    --border:#e3e7ee;
+    --danger:#c0392b;
+    --radius:12px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:'Segoe UI',system-ui,-apple-system,Roboto,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+  }
+
+  /* Header */
+  header{
+    background:linear-gradient(135deg,var(--navy) 0%, var(--navy-soft) 100%);
+    color:#fff;
+    padding:20px 28px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:14px;
+  }
+  header h1{
+    margin:0;
+    font-size:20px;
+    font-weight:700;
+    letter-spacing:.3px;
+  }
+  header .subtitle{
+    margin:2px 0 0;
+    font-size:12.5px;
+    color:#c9cdea;
+  }
+  .header-right{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  .status-dot{
+    width:8px;height:8px;border-radius:50%;
+    background:var(--cyan);
+    display:inline-block;
+    margin-right:6px;
+    box-shadow:0 0 0 0 rgba(0,190,160,.6);
+    animation:pulse 2s infinite;
+  }
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(0,190,160,.5);}
+    70%{box-shadow:0 0 0 7px rgba(0,190,160,0);}
+    100%{box-shadow:0 0 0 0 rgba(0,190,160,0);}
+  }
+  .last-update{font-size:12px;color:#c9cdea;}
+
+  select, button{
+    font-family:inherit;
+    font-size:13px;
+  }
+  .refresh-controls{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:rgba(255,255,255,.08);
+    padding:6px 10px;
+    border-radius:8px;
+  }
+  .refresh-controls label{font-size:12px;color:#dfe1f5;}
+  .refresh-controls select{
+    background:rgba(255,255,255,.12);
+    color:#fff;
+    border:1px solid rgba(255,255,255,.25);
+    border-radius:6px;
+    padding:5px 8px;
+  }
+  .refresh-controls select option{color:#111;}
+  #btnRefrescar{
+    background:var(--cyan);
+    color:var(--navy);
+    border:none;
+    font-weight:700;
+    padding:8px 16px;
+    border-radius:8px;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    transition:transform .12s ease, opacity .12s ease;
+  }
+  #btnRefrescar:hover{opacity:.9;}
+  #btnRefrescar:active{transform:scale(.96);}
+  #btnRefrescar.loading .icon{animation:spin .8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  /* Filters */
+  .filters-bar{
+    background:var(--card);
+    border-bottom:1px solid var(--border);
+    padding:14px 28px;
+    display:flex;
+    gap:12px;
+    flex-wrap:wrap;
+    align-items:flex-end;
+    position:sticky;
+    top:0;
+    z-index:10;
+  }
+  .filter-group{
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    min-width:150px;
+  }
+  .filter-group label{
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.4px;
+    color:var(--text-mute);
+    font-weight:600;
+  }
+  .filter-group select{
+    padding:8px 10px;
+    border-radius:8px;
+    border:1px solid var(--border);
+    background:#fbfcfe;
+    color:var(--text);
+    min-width:150px;
+  }
+  #btnLimpiarFiltros{
+    background:transparent;
+    border:1px solid var(--border);
+    color:var(--text-mute);
+    padding:8px 14px;
+    border-radius:8px;
+    cursor:pointer;
+    font-weight:600;
+    height:37px;
+  }
+  #btnLimpiarFiltros:hover{border-color:var(--navy); color:var(--navy);}
+
+  main{padding:24px 28px 48px;}
+
+  /* KPI cards */
+  .kpi-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+    gap:16px;
+    margin-bottom:24px;
+  }
+  .kpi-card{
+    background:var(--card);
+    border-radius:var(--radius);
+    padding:18px 20px;
+    border:1px solid var(--border);
+    border-left:4px solid var(--navy);
+    box-shadow:0 1px 3px rgba(28,35,99,.05);
+  }
+  .kpi-card.verde{border-left-color:var(--verde);}
+  .kpi-card.cyan{border-left-color:var(--cyan);}
+  .kpi-label{
+    font-size:11.5px;
+    color:var(--text-mute);
+    text-transform:uppercase;
+    letter-spacing:.4px;
+    font-weight:600;
+    margin:0 0 6px;
+  }
+  .kpi-value{
+    font-size:28px;
+    font-weight:800;
+    color:var(--navy);
+    margin:0;
+    line-height:1;
+  }
+  .kpi-sub{font-size:12px; color:var(--text-mute); margin-top:6px;}
+
+  /* Chart grid */
+  .charts-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(380px,1fr));
+    gap:18px;
+    margin-bottom:24px;
+  }
+  .chart-card{
+    background:var(--card);
+    border-radius:var(--radius);
+    border:1px solid var(--border);
+    padding:18px 18px 8px;
+    box-shadow:0 1px 3px rgba(28,35,99,.05);
+  }
+  .chart-card h3{
+    margin:0 0 12px;
+    font-size:14px;
+    color:var(--navy);
+    font-weight:700;
+  }
+  .chart-card.wide{grid-column:1/-1;}
+  .chart-wrap{position:relative; height:280px;}
+
+  /* Table */
+  .table-card{
+    background:var(--card);
+    border-radius:var(--radius);
+    border:1px solid var(--border);
+    padding:18px;
+    box-shadow:0 1px 3px rgba(28,35,99,.05);
+  }
+  .table-card h3{margin:0 0 4px; font-size:14px; color:var(--navy); font-weight:700;}
+  .table-meta{font-size:12px; color:var(--text-mute); margin:0 0 14px;}
+  .table-scroll{overflow-x:auto; max-height:480px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;}
+  table{width:100%; border-collapse:collapse; font-size:12.5px;}
+  thead th{
+    position:sticky; top:0;
+    background:var(--navy);
+    color:#fff;
+    text-align:left;
+    padding:10px 12px;
+    white-space:nowrap;
+    font-weight:600;
+  }
+  tbody td{
+    padding:8px 12px;
+    border-bottom:1px solid var(--border);
+    white-space:nowrap;
+  }
+  tbody tr:nth-child(even){background:#fafbfd;}
+  tbody tr:hover{background:#eef4ff;}
+  .badge{
+    display:inline-block;
+    padding:2px 8px;
+    border-radius:20px;
+    font-size:11px;
+    font-weight:700;
+  }
+  .badge.ok{background:#e3f6ee; color:var(--verde);}
+  .badge.fail{background:#fbe9e7; color:var(--danger);}
+
+  .empty-state, .error-state{
+    text-align:center;
+    padding:60px 20px;
+    color:var(--text-mute);
+  }
+  .error-state{color:var(--danger);}
+
+  .loader{
+    display:flex; align-items:center; justify-content:center; gap:10px;
+    padding:40px; color:var(--text-mute); font-size:13px;
+  }
+  .spinner{
+    width:18px; height:18px; border-radius:50%;
+    border:3px solid var(--border);
+    border-top-color:var(--cyan);
+    animation:spin .8s linear infinite;
+  }
+
+  footer{
+    text-align:center;
+    padding:18px;
+    font-size:11.5px;
+    color:var(--text-mute);
+  }
+
+  @media (max-width:640px){
+    header{padding:16px;}
+    main{padding:16px;}
+    .filters-bar{padding:12px 16px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Dashboard de Rutas · Deztaca</h1>
+    <p class="subtitle">Logística y cumplimiento de entregas</p>
+  </div>
+  <div class="header-right">
+    <span class="last-update"><span class="status-dot"></span>Última actualización: <span id="lastUpdate">—</span></span>
+    <div class="refresh-controls">
+      <label for="intervaloSelect">Auto-actualizar</label>
+      <select id="intervaloSelect">
+        <option value="0">Desactivado</option>
+        <option value="30000">Cada 30 seg</option>
+        <option value="60000" selected>Cada 1 min</option>
+        <option value="300000">Cada 5 min</option>
+        <option value="600000">Cada 10 min</option>
+      </select>
+    </div>
+    <button id="btnRefrescar"><span class="icon">⟳</span> Actualizar</button>
+  </div>
+</header>
+
+<div class="filters-bar">
+  <div class="filter-group">
+    <label for="fMes">Mes</label>
+    <select id="fMes"><option value="">Todos</option></select>
+  </div>
+  <div class="filter-group">
+    <label for="fSemana">Semana</label>
+    <select id="fSemana"><option value="">Todas</option></select>
+  </div>
+  <div class="filter-group">
+    <label for="fServicio">Tipo de servicio</label>
+    <select id="fServicio"><option value="">Todos</option></select>
+  </div>
+  <div class="filter-group">
+    <label for="fUnidad">Unidad de transporte</label>
+    <select id="fUnidad"><option value="">Todas</option></select>
+  </div>
+  <div class="filter-group">
+    <label for="fCliente">Cliente</label>
+    <select id="fCliente"><option value="">Todos</option></select>
+  </div>
+  <button id="btnLimpiarFiltros">Limpiar filtros</button>
+</div>
+
+<main id="main">
+  <div class="loader" id="loader"><div class="spinner"></div> Cargando datos de rutas…</div>
+
+  <div id="contenido" style="display:none;">
+    <div class="kpi-grid" id="kpiGrid"></div>
+
+    <div class="charts-grid">
+      <div class="chart-card">
+        <h3>Rutas por semana</h3>
+        <div class="chart-wrap"><canvas id="chartSemana"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Cumplimiento (Cliente vs Traspaso)</h3>
+        <div class="chart-wrap"><canvas id="chartServicio"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Rutas por unidad de transporte</h3>
+        <div class="chart-wrap"><canvas id="chartUnidad"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Rutas por transportista</h3>
+        <div class="chart-wrap"><canvas id="chartTransportista"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Top 8 lugares de entrega</h3>
+        <div class="chart-wrap"><canvas id="chartLugar"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <h3>Motivos de incumplimiento</h3>
+        <div class="chart-wrap"><canvas id="chartMotivo"></canvas></div>
+      </div>
+    </div>
+
+    <div class="table-card">
+      <h3>Detalle de rutas</h3>
+      <p class="table-meta"><span id="tablaConteo">0</span> registros (según filtros aplicados)</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Ruta</th>
+              <th>Fecha entrega</th>
+              <th>Unidad</th>
+              <th>Placa</th>
+              <th>Cliente</th>
+              <th>Lugar</th>
+              <th>Tarimas</th>
+              <th>Servicio</th>
+              <th>Transportista</th>
+              <th>Cumplimiento</th>
+              <th>T. respuesta</th>
+              <th>Mes</th>
+              <th>Semana</th>
+            </tr>
+          </thead>
+          <tbody id="tablaBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="error-state" id="errorState" style="display:none;"></div>
+</main>
+
+<footer>Deztaca · Dashboard interno de rutas · Datos desde Google Sheets</footer>
+
+<script>
+// ============ CONFIGURACIÓN ============
+const APPS_SCRIPT_URL = "https://script.google.com/a/macros/cartoneraplastica.com.mx/s/AKfycbyAc7cc4gS-BnvTOff80uUgienhZ_ZOyXnbMOUPtOVLClwM6NVbC3xD4rK0p5sLRVOn/exec";
+
+const COLORS = {
+  navy:  "#1c2363",
+  navySoft: "#2c3480",
+  verde: "#008257",
+  cyan:  "#00BEA0",
+  gris:  "#8891b5",
+  danger:"#c0392b",
+  palette: ["#1c2363","#008257","#00BEA0","#8891b5","#c0392b","#5b6bc0","#2fae7f","#00879c"]
+};
+
+let datosCrudos = [];
+let intervaloId = null;
+let charts = {};
+
+// ============ CARGA DE DATOS ============
+async function cargarDatos(mostrarLoader = true) {
+  const btn = document.getElementById("btnRefrescar");
+  btn.classList.add("loading");
+  if (mostrarLoader && datosCrudos.length === 0) {
+    document.getElementById("loader").style.display = "flex";
+    document.getElementById("contenido").style.display = "none";
+    document.getElementById("errorState").style.display = "none";
+  }
+
+  try {
+    const resp = await fetch(APPS_SCRIPT_URL, { method: "GET", credentials: "include" });
+    if (!resp.ok) throw new Error("Error HTTP " + resp.status);
+    const json = await resp.json();
+
+    if (!json.ok) throw new Error(json.error || "Error desconocido devuelto por Apps Script");
+
+    datosCrudos = json.data || [];
+    document.getElementById("loader").style.display = "none";
+    document.getElementById("errorState").style.display = "none";
+    document.getElementById("contenido").style.display = "block";
+
+    poblarFiltros(datosCrudos);
+    aplicarFiltrosYRenderizar();
+
+    document.getElementById("lastUpdate").textContent = new Date().toLocaleTimeString("es-MX");
+  } catch (err) {
+    console.error(err);
+    document.getElementById("loader").style.display = "none";
+    document.getElementById("contenido").style.display = "none";
+    const errBox = document.getElementById("errorState");
+    errBox.style.display = "block";
+    errBox.innerHTML = `
+      <strong>No se pudieron cargar los datos.</strong><br>
+      ${escapeHtml(err.message)}<br><br>
+      <span style="font-size:12px;">Verifica tu conexión y que tu sesión de Google (@cartoneraplastica.com.mx) esté activa en este navegador.</span>
+    `;
+  } finally {
+    btn.classList.remove("loading");
+  }
+}
+
+function escapeHtml(str){
+  const d = document.createElement("div");
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+// ============ FILTROS ============
+function poblarFiltros(data) {
+  const campos = [
+    { id: "fMes", key: "Mes" },
+    { id: "fSemana", key: "semana" },
+    { id: "fServicio", key: "Tipo de servicio" },
+    { id: "fUnidad", key: "Unidad de transporte" },
+    { id: "fCliente", key: "Cliente" }
+  ];
+
+  campos.forEach(({ id, key }) => {
+    const select = document.getElementById(id);
+    const valorActual = select.value;
+    const valores = [...new Set(data.map(r => r[key]).filter(v => v !== undefined && v !== null && v !== ""))];
+    valores.sort((a,b) => String(a).localeCompare(String(b), 'es', {numeric:true}));
+
+    select.innerHTML = `<option value="">Todos</option>` +
+      valores.map(v => `<option value="${escapeHtml(String(v))}">${escapeHtml(String(v))}</option>`).join("");
+
+    if (valores.includes(valorActual)) select.value = valorActual;
+  });
+}
+
+function obtenerFiltrosActivos() {
+  return {
+    mes: document.getElementById("fMes").value,
+    semana: document.getElementById("fSemana").value,
+    servicio: document.getElementById("fServicio").value,
+    unidad: document.getElementById("fUnidad").value,
+    cliente: document.getElementById("fCliente").value
+  };
+}
+
+function datosFiltrados() {
+  const f = obtenerFiltrosActivos();
+  return datosCrudos.filter(r => {
+    if (f.mes && String(r["Mes"]) !== f.mes) return false;
+    if (f.semana && String(r["semana"]) !== f.semana) return false;
+    if (f.servicio && String(r["Tipo de servicio"]) !== f.servicio) return false;
+    if (f.unidad && String(r["Unidad de transporte"]) !== f.unidad) return false;
+    if (f.cliente && String(r["Cliente"]) !== f.cliente) return false;
+    return true;
+  });
+}
+
+["fMes","fSemana","fServicio","fUnidad","fCliente"].forEach(id => {
+  document.getElementById(id).addEventListener("change", aplicarFiltrosYRenderizar);
+});
+document.getElementById("btnLimpiarFiltros").addEventListener("click", () => {
+  ["fMes","fSemana","fServicio","fUnidad","fCliente"].forEach(id => document.getElementById(id).value = "");
+  aplicarFiltrosYRenderizar();
+});
+
+// ============ RENDER ============
+function aplicarFiltrosYRenderizar() {
+  const data = datosFiltrados();
+  renderKPIs(data);
+  renderTabla(data);
+  renderCharts(data);
+}
+
+function renderKPIs(data) {
+  const totalRutas = data.length;
+  const totalTarimas = data.reduce((sum, r) => {
+    const n = parseFloat(r["Numero de tarimas enviadadas"]);
+    return sum + (isNaN(n) ? 0 : n);
+  }, 0);
+  const conIncumplimiento = data.filter(r => (r["Motivo de Incumplimiento"] || "").toString().trim() !== "").length;
+  const cumplimientoPct = totalRutas > 0 ? (((totalRutas - conIncumplimiento) / totalRutas) * 100).toFixed(1) : "0.0";
+  const tiempoRespuestas = data.map(r => parseFloat(r["Tiempo de respuesta"])).filter(n => !isNaN(n));
+  const tiempoProm = tiempoRespuestas.length ? (tiempoRespuestas.reduce((a,b)=>a+b,0) / tiempoRespuestas.length).toFixed(1) : "0.0";
+  const clientes = data.filter(r => r["Tipo de servicio"] === "CLIENTE").length;
+  const traspasos = data.filter(r => r["Tipo de servicio"] === "TRASPASO").length;
+
+  const kpis = [
+    { label: "Total de rutas", value: totalRutas, cls: "" },
+    { label: "% Cumplimiento", value: cumplimientoPct + "%", cls: "verde" },
+    { label: "Tarimas enviadas", value: totalTarimas.toLocaleString("es-MX"), cls: "cyan" },
+    { label: "Tiempo resp. promedio", value: tiempoProm, cls: "" },
+    { label: "Rutas cliente", value: clientes, cls: "verde", sub: `${traspasos} traspasos` }
+  ];
+
+  document.getElementById("kpiGrid").innerHTML = kpis.map(k => `
+    <div class="kpi-card ${k.cls}">
+      <p class="kpi-label">${k.label}</p>
+      <p class="kpi-value">${k.value}</p>
+      ${k.sub ? `<p class="kpi-sub">${k.sub}</p>` : ""}
+    </div>
+  `).join("");
+}
+
+function renderTabla(data) {
+  document.getElementById("tablaConteo").textContent = data.length;
+  const filas = data.slice(0, 500).map(r => {
+    const incumplio = (r["Motivo de Incumplimiento"] || "").toString().trim() !== "";
+    return `
+      <tr>
+        <td>${escapeHtml(r["Numero de ruta"] ?? "")}</td>
+        <td>${escapeHtml(r["Fecha de entrega real al cliente"] ?? "")}</td>
+        <td>${escapeHtml(r["Unidad de transporte"] ?? "")}</td>
+        <td>${escapeHtml(r["Placa de unidad de transporte"] ?? "")}</td>
+        <td>${escapeHtml(r["Cliente"] ?? "")}</td>
+        <td>${escapeHtml(r["Lugar de entrega"] ?? "")}</td>
+        <td>${escapeHtml(r["Numero de tarimas enviadadas"] ?? "")}</td>
+        <td>${escapeHtml(r["Tipo de servicio"] ?? "")}</td>
+        <td>${escapeHtml(r["Nombre de transportista 1"] ?? "")}</td>
+        <td>${incumplio ? `<span class="badge fail">${escapeHtml(r["Motivo de Incumplimiento"])}</span>` : `<span class="badge ok">A tiempo</span>`}</td>
+        <td>${escapeHtml(r["Tiempo de respuesta"] ?? "")}</td>
+        <td>${escapeHtml(r["Mes"] ?? "")}</td>
+        <td>${escapeHtml(r["semana"] ?? "")}</td>
+      </tr>
+    `;
+  }).join("");
+  document.getElementById("tablaBody").innerHTML = filas || `<tr><td colspan="13" style="text-align:center; padding:24px; color:#8891b5;">Sin registros para los filtros aplicados</td></tr>`;
+}
+
+function contarPor(data, key) {
+  const conteo = {};
+  data.forEach(r => {
+    const val = (r[key] ?? "Sin dato").toString().trim() || "Sin dato";
+    conteo[val] = (conteo[val] || 0) + 1;
+  });
+  return conteo;
+}
+
+function destruirChart(id) {
+  if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+}
+
+function renderCharts(data) {
+  // Rutas por semana
+  const porSemana = contarPor(data, "semana");
+  const semanasOrdenadas = Object.keys(porSemana).sort((a,b) => Number(a) - Number(b));
+  destruirChart("semana");
+  charts.semana = new Chart(document.getElementById("chartSemana"), {
+    type: "line",
+    data: {
+      labels: semanasOrdenadas.map(s => "Sem " + s),
+      datasets: [{
+        label: "Rutas",
+        data: semanasOrdenadas.map(s => porSemana[s]),
+        borderColor: COLORS.navy,
+        backgroundColor: "rgba(28,35,99,.08)",
+        fill: true,
+        tension: .3,
+        pointBackgroundColor: COLORS.cyan
+      }]
+    },
+    options: baseOptions({ legend:false })
+  });
+
+  // Cumplimiento por tipo de servicio
+  const servicios = [...new Set(data.map(r => r["Tipo de servicio"]).filter(Boolean))];
+  const cumpleData = servicios.map(s => {
+    const sub = data.filter(r => r["Tipo de servicio"] === s);
+    const incump = sub.filter(r => (r["Motivo de Incumplimiento"]||"").toString().trim() !== "").length;
+    return sub.length - incump;
+  });
+  const incumpleData = servicios.map(s => {
+    const sub = data.filter(r => r["Tipo de servicio"] === s);
+    return sub.filter(r => (r["Motivo de Incumplimiento"]||"").toString().trim() !== "").length;
+  });
+  destruirChart("servicio");
+  charts.servicio = new Chart(document.getElementById("chartServicio"), {
+    type: "bar",
+    data: {
+      labels: servicios,
+      datasets: [
+        { label: "A tiempo", data: cumpleData, backgroundColor: COLORS.verde, borderRadius: 6 },
+        { label: "Incumplimiento", data: incumpleData, backgroundColor: COLORS.danger, borderRadius: 6 }
+      ]
+    },
+    options: baseOptions({ legend:true, stacked:true })
+  });
+
+  // Rutas por unidad
+  const porUnidad = contarPor(data, "Unidad de transporte");
+  const unidadesTop = Object.entries(porUnidad).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  destruirChart("unidad");
+  charts.unidad = new Chart(document.getElementById("chartUnidad"), {
+    type: "bar",
+    data: {
+      labels: unidadesTop.map(u=>u[0]),
+      datasets: [{ label: "Rutas", data: unidadesTop.map(u=>u[1]), backgroundColor: COLORS.cyan, borderRadius: 6 }]
+    },
+    options: baseOptions({ legend:false, horizontal:true })
+  });
+
+  // Rutas por transportista
+  const porTransportista = contarPor(data, "Nombre de transportista 1");
+  const transTop = Object.entries(porTransportista).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  destruirChart("transportista");
+  charts.transportista = new Chart(document.getElementById("chartTransportista"), {
+    type: "bar",
+    data: {
+      labels: transTop.map(t=>t[0]),
+      datasets: [{ label: "Rutas", data: transTop.map(t=>t[1]), backgroundColor: COLORS.navySoft, borderRadius: 6 }]
+    },
+    options: baseOptions({ legend:false, horizontal:true })
+  });
+
+  // Top lugares de entrega
+  const porLugar = contarPor(data, "Lugar de entrega");
+  const lugaresTop = Object.entries(porLugar).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  destruirChart("lugar");
+  charts.lugar = new Chart(document.getElementById("chartLugar"), {
+    type: "doughnut",
+    data: {
+      labels: lugaresTop.map(l=>l[0]),
+      datasets: [{ data: lugaresTop.map(l=>l[1]), backgroundColor: COLORS.palette }]
+    },
+    options: baseOptions({ legend:true, doughnut:true })
+  });
+
+  // Motivos de incumplimiento
+  const conMotivo = data.filter(r => (r["Motivo de Incumplimiento"]||"").toString().trim() !== "");
+  const porMotivo = contarPor(conMotivo, "Motivo de Incumplimiento");
+  const motivos = Object.entries(porMotivo).sort((a,b)=>b[1]-a[1]);
+  destruirChart("motivo");
+  const ctxMotivo = document.getElementById("chartMotivo");
+  if (motivos.length === 0) {
+    destruirChart("motivo");
+    const ctx = ctxMotivo.getContext("2d");
+    ctx.clearRect(0,0,ctxMotivo.width, ctxMotivo.height);
+    ctx.font = "13px sans-serif";
+    ctx.fillStyle = "#8891b5";
+    ctx.textAlign = "center";
+    ctx.fillText("Sin incumplimientos registrados 🎉", ctxMotivo.width/2, ctxMotivo.height/2);
+  } else {
+    charts.motivo = new Chart(ctxMotivo, {
+      type: "bar",
+      data: {
+        labels: motivos.map(m=>m[0]),
+        datasets: [{ label: "Casos", data: motivos.map(m=>m[1]), backgroundColor: COLORS.danger, borderRadius: 6 }]
+      },
+      options: baseOptions({ legend:false, horizontal:true })
+    });
+  }
+}
+
+function baseOptions({ legend=true, horizontal=false, stacked=false, doughnut=false } = {}) {
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    indexAxis: horizontal ? 'y' : 'x',
+    plugins: {
+      legend: { display: legend, position: doughnut ? 'right' : 'top', labels: { boxWidth: 12, font: { size: 11 }, color: '#2D2D2D' } },
+      tooltip: { backgroundColor: '#1c2363', padding: 10, cornerRadius: 6 }
+    },
+    scales: doughnut ? {} : {
+      x: { stacked, grid: { display: horizontal }, ticks: { color:'#6b7280', font:{size:11} } },
+      y: { stacked, beginAtZero:true, grid: { color:'#eef0f5' }, ticks: { color:'#6b7280', font:{size:11} } }
+    }
+  };
+}
+
+// ============ AUTO-ACTUALIZACIÓN ============
+function configurarIntervalo() {
+  if (intervaloId) clearInterval(intervaloId);
+  const ms = Number(document.getElementById("intervaloSelect").value);
+  if (ms > 0) {
+    intervaloId = setInterval(() => cargarDatos(false), ms);
+  }
+}
+document.getElementById("intervaloSelect").addEventListener("change", configurarIntervalo);
+document.getElementById("btnRefrescar").addEventListener("click", () => cargarDatos(false));
+
+// ============ INICIO ============
+cargarDatos();
+configurarIntervalo();
+</script>
+</body>
+</html>
